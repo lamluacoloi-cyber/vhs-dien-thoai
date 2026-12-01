@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Vận hành sàn</title>
 <style>
-/* Trang điện thoại app Lấy data ngày Sàn TMĐT (v21; v43: GMV 7 ngày gần nhất + Data 7 ngày + ⟳ Tải đủ file thiếu; v45: báo thiếu số liệu đầu tab + chú thích từng mục) — 5 menu đáy: Phân tích · Quảng cáo · Hộp thư · Sổ lệnh · Kết nối */
+/* Trang điện thoại app Lấy data ngày Sàn TMĐT (v21; v43: GMV 7 ngày gần nhất + Data 7 ngày + ⟳ Tải đủ file thiếu; v45: báo thiếu số liệu đầu tab + chú thích từng mục; v53: ngoài 07:00–22:00 vẫn xem số realtime đã có; v55: Quảng cáo 3 tab LIVE / GMV video / Tối ưu video; v56: GMV video kỳ 3/7/14 ngày; v57: dòng Việc cần làm từng camp; v58: khối Kế hoạch tháng dưới phần tổng quan Phân tích) — 5 menu đáy: Phân tích · Quảng cáo · Hộp thư · Sổ lệnh · Kết nối */
 :root{--bg:#f3f5f2;--card:#fff;--line:#dde3dd;--fg:#1d2a20;--mut:#5f6d62;--acc:#15803d;--acc-soft:#e3f2e8;--ok:#15803d;
  --warn:#b7791f;--warn-soft:#fdf3dc;--bad:#c0392b;--bad-soft:#fbe5e2;--gray:#8a948c;
  --s1:#15803d;--s2:#5fb67f;--s3:#b9dcc4;--s4:#0f5a2b;--s5:#8fcca4;--s6:#dcefe2;
@@ -148,6 +148,11 @@ textarea{font:inherit;font-size:14px;width:100%;min-height:72px;border:1px solid
 .bang li{margin:2px 0}
 .kok{color:var(--ok)}.kw{color:var(--warn)}.kb{color:var(--bad)}
 .kpi4 div.wn{border-color:var(--warn)}
+/* v58 · Kế hoạch tháng (demo_ke_hoach_thang.html mục ④) */
+.kh .khs{border-bottom:1px solid var(--line);padding:7px 0}.kh .khs:last-child{border-bottom:0}
+.kh .khb{height:7px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:5px;position:relative}
+.kh .khb i{display:block;height:100%;background:var(--acc)}.kh .khb u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--fg)}
+.kh .tot{color:var(--ok);font-weight:600}.kh .xau{color:var(--bad);font-weight:600}.kh .tb{color:var(--warn);font-weight:600}
 .kpi4 small.n{display:block;font-size:11px;margin-top:2px;line-height:1.3}
 sup.t{color:var(--warn);font-weight:700;font-size:9.5px;margin-left:1px}
 .kb sup.t{color:var(--bad)}
@@ -229,6 +234,7 @@ const tr = x => x == null ? '—' : (x / 1e6).toLocaleString('vi-VN', {minimumFr
 const so = x => x == null ? '—' : Number(x).toLocaleString('vi-VN');
 const fk = x => x == null ? '—' : (x >= 1000 ? (x / 1000).toLocaleString('vi-VN', {maximumFractionDigits:1}) + 'k' : String(x));
 const pc = (a, b) => b ? (a / b * 100).toLocaleString('vi-VN', {maximumFractionDigits:2}) + '%' : '—';
+const dmy = d => d ? String(d).slice(8, 10) + '/' + String(d).slice(5, 7) : '';   // v53: 'YYYY-MM-DD' → 'dd/mm'
 function dl(a, b) { if (a == null || !b) return ''; const p = (a - b) / b * 100; return `<i class="${p >= 0 ? 'up' : 'dn'}">${p >= 0 ? '▲' : '▼'}${Math.abs(p).toFixed(0)}%</i>`; }
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3000); }
 function baoLoi(e) { toast('Lỗi: ' + (e && e.message || e)); }
@@ -293,7 +299,11 @@ const KY = [['rt','⚡ Hôm nay'],['hq','Hôm qua'],['3n','3 ngày'],['7n','7 ng
 const r2 = x => x == null ? '—' : x.toLocaleString('vi-VN', {minimumFractionDigits:2, maximumFractionDigits:2});
 const pcv = v => (v * 100).toLocaleString('vi-VN', {maximumFractionDigits:1}) + '%';
 function soKy() {
-  if (S.ky === 'rt') { const R = D.realtime; if (!R || R.loi) return {loi: R}; return {rt:true, shops:R.shops || {}, top:R.top || [], nhan:R.luc ? 'hôm nay tới ' + R.luc : 'hôm nay', R:R}; }
+  if (S.ky === 'rt') { const R0 = D.realtime; if (!R0 || R0.loi) return {loi: R0};
+    // v53: hôm nay chưa có lượt realtime (vd 00:00–07:00) → xem lượt gần nhất máy gửi kèm (khoá cuoi), ghi rõ ngày + giờ mốc cuối
+    const cu = !!(R0.chua_co && R0.cuoi && R0.cuoi.luc), R = cu ? Object.assign({}, R0.cuoi, {ngoai_gio: R0.ngoai_gio}) : R0;
+    const nd = cu ? dmy(R.ngay) : '';
+    return {rt:true, cu:cu, nd:nd, shops:R.shops || {}, top:R.top || [], nhan:R.luc ? (cu ? 'ngày ' + nd + ' tới ' + R.luc : 'hôm nay tới ' + R.luc) : 'hôm nay', R:R, R0:R0}; }
   if (S.ky === 'tc') { const T = S.tc; return T && T.d ? {shops:T.d.shops, top:T.d.top, nhan:T.d.nhan, k:T.d} : null; }
   const K = D.ky && D.ky[S.ky]; if (!K || K.loi) return {loi: K || {loi:'Máy chưa gửi số kỳ này (app cũ hơn v21?)'}};
   return {shops:K.shops, top:K.top, nhan:K.nhan, k:K};
@@ -460,9 +470,14 @@ function veKy() {
   h += `<div class="filt s">${['Tất cả'].concat(shops).map(s => `<button class="${S.shop === s ? 'on' : ''}" onclick="S.shop='${esc(s)}';S.mo=-1;ve()">${esc(s)}</button>`).join('')}</div>`;
   const rt = !!K.rt, t = tongKy(K.shops, rt);
   if (rt) {
-    h += `<div class="row"><span class="sm">${K.R.luc ? '⚡ Cập nhật lúc <b style="color:var(--fg)">' + esc(K.R.luc) + '</b>' : 'Máy chưa đọc số hôm nay'} · tự làm mới 10 phút khi đang mở</span>
+    // v53: ngoài 07:00–22:00 máy không TỰ đọc — vẫn hiện số đã có, ghi "số liệu đến <giờ mốc cuối>"; ⟳ Làm mới bấm tay vẫn chạy
+    const hn = dmy(G.bay_gio.slice(0, 10)), ng = K.R.ngoai_gio;
+    const dau = K.cu ? `⚡ Hôm nay (${esc(hn)}) chưa có số realtime · đang xem <b style="color:var(--fg)">số liệu đến ${esc(K.R.luc)} ngày ${esc(K.nd)}</b>`
+      : K.R.luc ? (ng ? '⚡ Số liệu đến <b style="color:var(--fg)">' + esc(K.R.luc) + '</b>' : '⚡ Cập nhật lúc <b style="color:var(--fg)">' + esc(K.R.luc) + '</b>')
+      : 'Máy chưa đọc số hôm nay';
+    h += `<div class="row"><span class="sm">${dau} · ${ng ? '🌙 ngoài 07:00–22:00 không tự làm mới' : 'tự làm mới 10 phút khi đang mở'}</span>
       <button onclick="lamMoiRT()" ${S.rtCho ? 'disabled' : ''}>${S.rtCho ? 'Máy đang chạy…' : '⟳ Làm mới'}</button></div>`;
-    if (K.R.chua_co) return h + '<div class="c sm">Hôm nay máy chưa chạy realtime. Bấm ⟳ Làm mới (07:00–22:00).</div>';
+    if (K.R.chua_co) return h + `<div class="c sm">Hôm nay máy chưa chạy realtime${ng ? ' (ngoài 07:00–22:00 máy không tự đọc)' : ''}. Bấm ⟳ Làm mới, hoặc xem kỳ Hôm qua / 7 ngày.</div>`;
   }
   const gc = rt ? (S.shop === 'Tất cả' ? dl(t.gmv, K.R.cung_gio).replace('</i>', ' so cùng giờ hôm qua</i>') : '') : dl(t.gmv, t.gmv0);
   // v45: băng đầu tab + dòng nhỏ dưới 4 ô (chỉ khi máy gửi khoá thiếu — app cũ giữ như trước)
@@ -484,7 +499,7 @@ function veKy() {
     h += bangRT(TR, K.shops);
   }
   h += `<div class="kpi4">
-   <div${n.wg}><span>GMV ${rt ? 'hôm nay' : esc(K.nhan)}</span><b>${tr(t.gmv)}</b><i class="sm">tr</i>${gc}${n.g}</div>
+   <div${n.wg}><span>GMV ${rt ? (K.cu ? 'ngày ' + esc(K.nd) : 'hôm nay') : esc(K.nhan)}</span><b>${tr(t.gmv)}</b><i class="sm">tr</i>${gc}${n.g}</div>
    <div${n.wd}><span>DT thuần ${rt ? '(GMV − hủy, tạm tính)' : '(sau hủy, hoàn)'}</span><b>${tr(t.dt)}</b><i class="sm">tr</i>${rt ? '' : dl(t.dt, t.dt0)}${n.d}</div>
    <div${n.wc}><span>Chi phí QC</span><b>${t.coCp ? tr(t.cp) : '—'}</b><i class="sm">tr</i>${!rt && t.coCp && t.coCp0 ? dl(t.cp, t.cp0) : ''}${n.c}</div>
    <div${n.wr}><span>ROI (DT thuần / CP)</span><b>${t.roi ? r2(t.roi) : '—'}</b>${!rt && t.roi0 ? `<i class="sm">trước ${r2(t.roi0)}</i>` : ''}${n.r}</div></div>
@@ -510,6 +525,13 @@ function veKy() {
     : TK && (coMu || coSao || TK.kqq.length) ? `<div class="sm" style="margin-top:4px">Số mũ = số ngày thiếu file, số đang thấp hơn thực (vd CP<sup class="t">2</sup> = thiếu file chi phí 2 ngày) · <span class="kb">đỏ</span> = thiếu ≥ nửa kỳ${coSao ? ' · * ROI tính trên chưa tới nửa số ngày' : ''}${TK.kqq.length ? ' · QC = thiếu quyền Quảng cáo' : ''}</div>` : '';
   h += `<div class="c"><h4><span>Từng shop · ${esc(K.nhan)}</span><span class="sm">tr đồng</span></h4><div class="tb"><table>
     <tr><th>Shop</th><th>GMV</th><th>DT thuần</th><th>CP QC</th><th>ROI</th>${rt ? '<th>Hủy/đơn</th>' : ''}</tr>${rows}</table></div>${ghiBang}</div>`;
+  if (rt) {   // v54: chuyển đổi hôm nay từng shop (số realtime tới mốc cuối)
+    const cv = Object.entries(K.shops).filter(([vt, s]) => !s.loi_shop && (S.shop === 'Tất cả' || vt === S.shop)).map(([vt, s]) =>
+      `<tr><td>${esc(vt)}</td><td>${fk(s.ht)}</td><td>${fk(s.nh)}</td><td>${pc(s.nh || 0, s.ht)}</td><td>${so(s.don)}</td><td>${pc(s.don || 0, s.nh)}</td><td>${s.don ? fk(Math.round((s.gmv || 0) / s.don)) : '—'}</td></tr>`).join('');
+    if (cv) h += `<div class="c"><h4><span>Chuyển đổi từng shop · ${esc(K.nhan)}</span></h4><div class="tb"><table>
+      <tr><th>Shop</th><th>Hiển thị</th><th>Nhấp</th><th>CTR</th><th>Đơn</th><th>CĐ</th><th>AOV</th></tr>${cv}</table></div>
+      <div class="sm" style="margin-top:4px">Hiển thị / nhấp / đơn SKU của sản phẩm · CĐ = đơn / nhấp · AOV = GMV / đơn (đ)</div></div>`;
+  }
   const ds = topKy(K.top);
   h += `<div class="c"><h4><span>Top 10 sản phẩm · ${esc(K.nhan)}</span><span class="sm">${S.shop === 'Tất cả' ? 'gộp shop' : esc(S.shop)}</span></h4>
    <div class="thead"><span>Xếp theo</span>${[['gmv','GMV'],['don','Đơn'],['ctr','CTR'],['cd','CĐ']].map(([k, v]) => `<button class="${S.xep === k ? 'on' : ''}" onclick="S.xep='${k}';S.mo=-1;ve()">${v}</button>`).join('')}</div>
@@ -519,8 +541,27 @@ function veKy() {
    <div class="sm" style="margin-top:4px">GMV triệu đồng · CĐ = đơn SKU / nhấp · xanh 3 cao nhất, đỏ 3 thấp nhất · bấm dòng xem thêm · ${rt ? 'SP hôm nay từ trang Phân tích SP' : 'từ file SP trong kỳ' + (K.k && K.k.thieu_sp ? ' (thiếu file SP ' + K.k.thieu_sp + ' ngày-shop)' : '')}</div></div>`;
   return h;
 }
+/* v58 · Kế hoạch tháng: máy gửi khối ke_hoach (tháng của hôm qua, mốc hôm qua) — chưa nhập kế hoạch thì không có khối này */
+const t1 = x => x == null ? '—' : (x / 1e6).toLocaleString('vi-VN', {minimumFractionDigits:1, maximumFractionDigits:1});
+const t0 = x => x == null ? '—' : (x / 1e6).toLocaleString('vi-VN', {maximumFractionDigits:0});
+const pk = x => x == null ? '—' : Math.round(x * 100) + '%';
+const r2k = x => x == null ? '—' : Number(x).toLocaleString('vi-VN', {minimumFractionDigits:2, maximumFractionDigits:2});
+const chipKH = m => m === 'tot' ? '' : m === 'tb' ? ' w' : m === 'xau' ? ' b' : ' g';
+function veKH() {
+  const K = D.ke_hoach; if (!K) return '';
+  if (K.loi) return loiKhoi(K);
+  const thang = String(K.thang || '').slice(5, 7), ty = (K.ty || 0) * 100, T = K.tong;
+  const thanh = (a, b) => `<div class="khb"><i style="width:${Math.min(100, b ? a / b * 100 : 0)}%"></i><u style="left:${Math.min(99.5, ty)}%"></u></div>`;
+  const dong = (x, ten, tong) => `<div class="khs"><b>${esc(ten)}</b> <span class="chip${chipKH(x.m)}">${pk(x.td)} tiến độ</span>${x.thieu && !tong ? ` <span class="chip w" title="ngày chưa đủ file chi phí">⚠ ${x.thieu} ngày</span>` : ''}<br>
+    ${tong ? `DT thuần <b>${t1(x.dt)}</b> / ${t0(x.dt_kh)}tr · CP ${t1(x.cp)} / ${t0(x.cp_kh)}tr<br>ROI <b class="${x.m_roi}">${r2k(x.roi)}</b> / MT ${r2k(x.roi_mt)}`
+      : `<span class="sm">DT ${t1(x.dt)}/${t0(x.dt_kh)}tr (${pk(x.pt)} tháng) · CP <span class="${x.m_cp === 'tot' ? '' : x.m_cp}">${t1(x.cp)}</span>/${t0(x.cp_kh)} · ROI <span class="${x.m_roi}">${r2k(x.roi)}</span>/${r2k(x.roi_mt)}</span>`}
+    ${thanh(x.dt, x.dt_kh)}</div>`;
+  return `<div class="c kh"><h4><span>Kế hoạch tháng ${esc(thang)} · đến ${esc(dmy(K.moc))}</span><span class="sm">tr đồng</span></h4>
+    ${dong(T, 'TỔNG ' + (K.shops || []).length + ' shop', true)}${(K.shops || []).map(x => dong(x, x.ten || x.vt, false)).join('')}
+    <div class="sm" style="margin-top:4px">% tiến độ = DT thuần lũy kế / KH lũy kế đến ${esc(dmy(K.moc))} (xanh ≥100%, vàng 90–99%, đỏ &lt;90%) · thanh = % KH tháng, vạch đen = vị trí KH đến ngày (${Math.round(ty)}% tháng) · ROI chỉ ngày đủ file chi phí, ⚠ = số ngày thiếu file chi phí</div></div>`;
+}
 function vePT() { const P = D.phan_tich, bay = P && P.so_ngay;
-  return veKy() + `<div class="sub" style="margin:6px 0 0">${bay ? bay + ' ngày gần nhất' : 'Tuần này'} · theo ngày</div>` + vePTTuan(); }
+  return veKy() + veKH() + `<div class="sub" style="margin:6px 0 0">${bay ? bay + ' ngày gần nhất' : 'Tuần này'} · theo ngày</div>` + vePTTuan(); }
 /* v43 · Data 7 ngày: cùng luật tab Data thiếu của app (7 mã F1–F6 + SP, bỏ hôm nay, hôm qua trước 07:30 không tính) */
 const MA_TH = ['F1','F2','F3','F4','F5','F6','SP'];
 const nn5 = d => d.slice(8,10) + '/' + d.slice(5,7);
@@ -695,7 +736,9 @@ function veQC() {
 }
 
 /* ===== 3 · Hộp thư ===== */
-const canXL = r => r.can_xu_ly || r.can_nguoi || r.tt === 'Chưa trả lời';
+// v54: luật tin cuối (máy v54+): chưa xử lý = tin cuối là của KHÁCH; máy cũ → nhãn sàn như trước
+const canXL = r => r.luat === 'tin cuối' ? !!r.can_xu_ly : (r.can_xu_ly || r.can_nguoi || r.tt === 'Chưa trả lời');
+const choChu = p => p == null ? '' : p < 60 ? p + ' phút' : p < 1440 ? Math.floor(p / 60) + ' giờ ' + String(p % 60).padStart(2, '0') : Math.floor(p / 1440) + ' ngày';
 function veHT() {
   const H = D.hop_thu; if (!H || H.loi) return loiKhoi(H);
   const cho = H.tin.filter(canXL);
@@ -703,17 +746,19 @@ function veHT() {
     `<button class="${S.htm === k ? 'on' : ''}" onclick="S.htm='${k}';S.khach=null;ve()">${v}</button>`).join('')}</div>`;
   if (S.khach) return h + veKhach(H);
   const dong = a => a.map(r => `<div class="c sl ${canXL(r) ? 'w' : 'ok'}" onclick="moKhach('${r.ma}')" style="cursor:pointer">
-     <div class="meta">${esc(r.shop)} · ${esc(r.cho || '')} · ${esc(r.nguon || '')}</div><div>Khách ${esc(r.khach)} · "${esc(r.nd)}"</div>
+     <div class="meta">${esc(r.shop)} · ${r.cho_phut != null && canXL(r) ? '<b style="color:var(--bad)">chờ ' + esc(choChu(r.cho_phut)) + '</b>' : esc(r.cho || '')} · ${esc(r.nv || r.nguon || '')}</div><div>Khách ${esc(r.khach)} · "${esc(r.nd)}"</div>
      <div class="row"><span class="chip ${canXL(r) ? 'w' : ''}">${esc(r.tt || '')}</span><span class="sm">${esc(r.loai || '')} ›</span></div></div>`).join('');
   if (S.htm === 'tq') {
     const sum = k => Object.values(H.tom).reduce((a, t) => a + (t[k] || 0), 0);
-    return h + `<div class="kpi"><div><b>${sum('cho')}</b><span>Tin chờ</span></div><div><b>${sum('chua_chi_dinh')}</b><span>Chưa chỉ định</span></div><div><b>${sum('can_nguoi')}</b><span>Cần người</span></div><div><b>${sum('danh_gia')}</b><span>Đánh giá xấu</span></div></div>
-     <div class="c"><h4><span>Từng shop · lần đọc gần nhất</span></h4><div class="tb"><table><tr><th>Shop</th><th>Đọc lúc</th><th>Chưa CĐ</th><th>Đã CĐ</th><th>Chờ</th><th>Đánh giá</th></tr>
-     ${Object.entries(H.tom).map(([vt, t]) => `<tr><td>${esc(vt)}</td><td>${esc(t.luc || '')}</td><td>${so(t.chua_chi_dinh)}</td><td>${so(t.da_chi_dinh)}</td><td>${t.cho ? '<b>' + so(t.cho) + '</b>' : '0'}</td><td>${so(t.danh_gia)}</td></tr>`).join('')}</table></div></div>
+    const xl = Object.values(H.tom).some(t => t.luat === 'tin cuối') ? sum('chua_xu_ly') : sum('cho');
+    return h + `<div class="kpi"><div><b>${xl}</b><span>Chưa xử lý</span></div><div><b>${sum('chua_chi_dinh')}</b><span>Chưa chỉ định</span></div><div><b>${sum('can_nguoi')}</b><span>Cần người</span></div><div><b>${sum('danh_gia')}</b><span>Đánh giá xấu</span></div></div>
+     <div class="c"><h4><span>Từng shop · lần đọc gần nhất</span></h4><div class="tb"><table><tr><th>Shop</th><th>Đọc lúc</th><th>Chưa CĐ</th><th>Đã CĐ</th><th>Chưa XL</th><th>Đánh giá</th></tr>
+     ${Object.entries(H.tom).map(([vt, t]) => { const n = t.luat === 'tin cuối' ? t.chua_xu_ly : t.cho; return `<tr><td>${esc(vt)}</td><td>${esc(t.luc || '')}${t.kem ? ' ⚡' : ''}</td><td>${so(t.chua_chi_dinh)}</td><td>${so(t.da_chi_dinh)}</td><td>${n ? '<b>' + so(n) + '</b>' : '0'}</td><td>${so(t.danh_gia)}</td></tr>`; }).join('')}</table></div></div>
+     <div class="sm">Chưa xử lý = hội thoại có <b>tin cuối là của khách</b> (mọi nhân viên, cả chưa chỉ định). ⚡ = quét kèm lượt đọc camp.</div>
      <div class="btns"><button class="x" onclick="lenh('doc_hop_thu',{},'Máy sẽ đọc lại hộp thư các shop đang tick (cửa sổ ẩn, chỉ đọc). Bỏ lượt nếu đang chuyển ca.')">↻ Đọc lại hộp thư</button></div>
      <div class="sm">Lần đọc: ${esc(H.luc || '')}</div>`;
   }
-  if (S.htm === 'cho') return h + (dong(cho) || '<div class="c sm">Không có tin chờ xử lý.</div>') + '<div class="sm">Gồm tin chưa trả lời, chưa chỉ định, cần người, đánh giá xấu.</div>';
+  if (S.htm === 'cho') return h + (dong(cho) || '<div class="c sm">Không có tin chờ xử lý.</div>') + '<div class="sm">Tin cuối là của khách, chờ lâu nhất ở trên · bấm 1 tin để xem lịch sử và trả lời.</div>';
   return h + (dong(H.tin) || '<div class="c sm">Chưa có hội thoại.</div>') +
     `<div class="c"><h4><span>Tin đã gửi từ app hôm nay</span></h4>${H.da_gui.length ? '<div class="ca">' + H.da_gui.slice().reverse().map(g =>
       `<span class="t">${esc(g.gio.slice(0,5))}</span><span>${esc(g.shop)} · ${esc(g.khach)}: ${esc(g.nd)}</span>`).join('') + '</div>' : '<div class="sm">Chưa gửi tin nào.</div>'}</div>`;
@@ -753,22 +798,23 @@ function veKhach(H) {
   return `<div class="c"><h4><span>${esc(r.shop)} · khách ${esc(r.khach)}</span><button onclick="S.khach=null;ve()">✕</button></h4>
     <div class="row" style="margin-bottom:6px"><span class="chip ${canXL(r) ? 'w' : ''}">${esc(r.tt)}</span><button onclick="taiLS('${r.ma}')">↻ Tải lại</button></div>
     <div class="sub" style="margin-top:0">Lịch sử trò chuyện (40 tin gần nhất)</div>${ls}</div>
-   <div class="c"><h4><span>Trả lời nhanh</span><span class="sm">${esc(r.shop)} · ${esc(r.khach)}</span></h4>
+   ${G && G.gui_tin === false ? `<div class="c sm">Tài khoản <b>${esc(G.nguoi || '')}</b> chỉ được xem — chưa được trả lời khách (chủ Sheet thêm chữ "gửi tin" vào cột Ghi chú trang Người dùng).</div>` : `<div class="c"><h4><span>Trả lời</span><span class="sm">${esc(r.shop)} · ${esc(r.khach)}</span></h4>
     <div class="chips" style="margin-bottom:6px">${mau}</div>
     <textarea id="tl" maxlength="2000" placeholder="Gõ câu trả lời cho khách…"></textarea>
-    <div class="row" style="margin-top:6px"><span class="sm">Tối đa 2000 ký tự · không thu hồi được</span><button class="x" onclick="gui('${r.ma}')">➤ Gửi</button></div>
-    ${g ? `<div class="row" style="margin-top:6px"><span class="chip ${g.cl}">${esc(g.txt)}</span><span class="sm">${esc(g.ghi || '')}</span></div>` : ''}</div>`;
+    <div class="row" style="margin-top:6px"><span class="sm">Gửi từng tin · tối đa 2000 ký tự · không thu hồi được</span><button class="x" ${S.dangGui ? 'disabled' : ''} onclick="gui('${r.ma}')">${S.dangGui ? 'Đang gửi…' : '➤ Gửi'}</button></div>`}
+    ${g ? `<div class="row" style="margin-top:6px"><span class="chip ${g.cl}">${esc(g.txt)}</span><span class="sm">${esc(g.ghi || '')}</span></div>` : ''}${G && G.gui_tin === false ? '' : '</div>'}`;
 }
 function chen(i) { const t = $('#tl'); t.value = (t.value ? t.value + ' ' : '') + D.hop_thu.mau[i]; t.focus(); }
 function gui(ma) {
+  if (S.dangGui) { toast('Đang gửi tin trước — đợi máy báo kết quả.'); return; }   // v54: chặn bấm 2 lần
   const v = ($('#tl').value || '').trim(); if (!v) { toast('Gõ câu trả lời hoặc chọn mẫu trước.'); return; }
   const r = D.hop_thu.tin.find(x => x.ma === ma);
   hoi(`Gửi cho khách <b>${esc(r.khach)}</b> (${esc(r.shop)}):<br><i>${esc(v)}</i><br><span class="sm">Tin đã gửi không thu hồi được. Máy mở trang Chat ẩn, gõ, bấm Gửi rồi đọc lại. Hội thoại nhân viên khác đang giữ thì máy không gửi.</span>`, 'Gửi tin', () =>
-    API.goi('dtGuiLenh', [MAY, 'gui_tin', {ma_khach: ma, noi_dung: v}], m => {
+    (S.dangGui = true, ve(), API.goi('dtGuiLenh', [MAY, 'gui_tin', {ma_khach: ma, noi_dung: v}], m => {
       $('#tl').value = ''; S.gui = {ma: ma, txt: 'Chờ máy nhận…', cl: 'g'}; ve(); nhanh();
-      theoDoi(m, k => { S.gui = {ma: ma, txt: k.tt === 'xong' ? 'Đã gửi · đọc lại khớp' : (TT_LENH[k.tt] || [k.tt])[0], cl: k.tt === 'xong' ? '' : 'b', ghi: k.kq};
+      theoDoi(m, k => { S.dangGui = false; S.gui = {ma: ma, txt: k.tt === 'xong' ? 'Đã gửi · đọc lại khớp' : (TT_LENH[k.tt] || [k.tt])[0], cl: k.tt === 'xong' ? '' : 'b', ghi: k.kq};
         ve(); if (k.tt === 'xong') setTimeout(() => taiLS(ma), 1500); });
-    }));
+    }, e => { S.dangGui = false; ve(); baoLoi(e); })));
 }
 
 /* ===== 4 · Sổ lệnh ===== */
@@ -822,7 +868,95 @@ function veKN() {
    <div class="btns"><button class="x" onclick="lenh('kiem_ket_noi',{},'Máy sẽ kiểm phiên và quyền Quảng cáo, Liên kết của các shop đang tick (cửa sổ ẩn).')">🔌 Kiểm kết nối ngay</button><button onclick="tai();toast('Đang tải lại…')">↻ Tải lại</button></div>
    <div class="sm">Đăng nhập lại shop cần OTP / CAPTCHA → làm trên máy tính.</div>`;
 }
-const V = {pt: vePT, qc: veQC, ht: veHT, sl: veSL, kn: veKN};
+/* ===== v55 · Quảng cáo chia 3 tab: LIVE (veQC cũ) · GMV video · Tối ưu video ===== */
+function veQC3() {
+  const t = S.qct || 'live';
+  let h = `<div class="filt">${[['live','Quảng cáo LIVE'],['gmv','GMV video'],['toi','Tối ưu video']].map(([k, v]) =>
+    `<button class="${t === k ? 'on' : ''}" onclick="S.qct='${k}';ve()">${v}</button>`).join('')}</div>`;
+  if (t === 'gmv') return h + veGMV();
+  if (t === 'toi') return h + veTOI();
+  return h + veQC();
+}
+const ff = x => x == null ? '—' : Math.round(x).toLocaleString('vi-VN');
+const pt0 = x => x == null || !isFinite(x) ? '—' : Math.round(x * 100) + '%';
+function veGMV() {
+  const G5 = D.gmv_video; if (!G5) return '<div class="c sm">Máy chưa gửi số GMV video (app cũ hơn v55).</div>';
+  if (G5.loi) return loiKhoi(G5);
+  const ds = G5.shops || []; if (!ds.length) return '<div class="c sm">Chưa có shop.</div>';
+  if (!S.gvs || !ds.some(x => x.vt === S.gvs)) S.gvs = ds[0].vt;
+  const m = S.gvm || 'nay';
+  if (['3','7','14'].indexOf(m) >= 0) return veGMVKy(G5, ds, m);
+  const sh = ds.find(x => x.vt === S.gvs), a = m === 'nay' ? sh.nay : sh.qua;
+  const hq = G5.hq ? G5.hq.slice(8, 10) + '/' + G5.hq.slice(5, 7) : 'hôm qua';
+  let h = `<div class="filt s">${ds.map(x => `<button class="${x.vt === S.gvs ? 'on' : ''}" onclick="S.gvs='${esc(x.vt)}';ve()">${esc(x.vt)}</button>`).join('')}</div>
+   ${nutKyGMV(m)}
+   <div class="c"><h4><span>${esc(sh.vt)} · ${m === 'nay' ? (G5.luc ? 'đến ' + esc(G5.luc) : 'chưa đọc') : 'cả ngày ' + hq}</span><span class="chip g">${sh.camps.length} camp</span></h4>
+   <div class="kv"><span>Chi phí GMV video</span><span><b>${ff(a.cp)}</b>${m === 'nay' && sh.ns ? ' · ' + pt0(a.cp / sh.ns) + ' NS' : ''}</span>
+   <span>GMV · ROI</span><span>${ff(a.gmv)} · ${a.roi == null ? '—' : r2(a.roi)}</span><span>Đơn · CPA</span><span>${ff(a.don)} · ${ff(a.cpa)}</span>
+   ${m === 'nay' ? `<span>So cả ngày ${hq}</span><span>CP ${sh.qua.cp ? pt0(a.cp / sh.qua.cp) : '—'} · GMV ${sh.qua.gmv ? pt0(a.gmv / sh.qua.gmv) : '—'}</span>
+   <span>Toàn shop (realtime)</span><span>QC ${ff(sh.rt.cp)} · DT thuần ${ff(sh.rt.dt_thuan)} · ROI thực ${sh.rt.roi_thuc == null ? '—' : r2(sh.rt.roi_thuc)}</span>` :
+   `<span>Đối chiếu F3</span><span>${sh.f3_lech == null ? 'chưa có F3' : sh.f3_lech ? '<b style="color:var(--warn)">lệch > 2%</b>' : 'khớp'}</span>`}</div>
+   ${(sh.loi || []).length ? `<div class="sm" style="color:var(--warn)">${esc(sh.loi.join(' · '))}</div>` : ''}
+   ${m === 'qua' && !sh.co_hq ? '<div class="sm">Chưa có số hôm qua — máy đọc ở lượt realtime đầu ngày.</div>' : ''}
+   ${sh.viec ? `<div class="sm" style="margin-top:4px"><b>Việc cần làm (video):</b> ${esc(sh.viec)}</div>` : ''}</div><div class="c">`;
+  const MAU = {bad: 'b', ok: '', warn: 'w', g: 'g'};
+  sh.camps.forEach(c => {
+    const v = m === 'nay' ? c.n : c.q; if (!v) return;
+    const ro = v[0] ? v[1] / v[0] : null, p = c.ns ? v[0] / c.ns : null;
+    h += `<div style="padding:7px 0;border-bottom:1px solid var(--line)"><div class="row"><b style="font-size:12.5px">${esc(c.ten)}</b><span class="chip ${c.tt === 'Đang chạy' ? '' : 'g'}">${esc(c.tt)}</span></div>
+      <div class="row sm"><span>${ff(v[0])} / ${ff(c.ns)} (${pt0(p)})</span><span>ROI ${ro == null ? '—' : r2(ro)} / MT ${c.mt == null ? '—' : r2(c.mt)}</span></div>
+      <div class="row sm"><span>GMV ${ff(v[1])} · ${ff(v[2])} đơn</span>${m === 'nay' ? `<span class="chip ${MAU[c.dm] || 'g'}">${esc(c.dx)}</span>` : (c.lf ? '<span class="chip w">lệch F3</span>' : '')}</div>
+      ${m === 'nay' && c.q ? `<div class="sm">Hôm qua: CP ${ff(c.q[0])} · GMV ${ff(c.q[1])} · ${ff(c.q[2])} đơn</div>` : ''}
+      ${c.v ? `<div class="sm" style="${c.vc ? 'color:var(--bad);font-weight:600' : ''}">Việc cần làm: ${esc(c.v)}</div>` : ''}</div>`;
+  });
+  return h + `</div><div class="sm">ROI = GMV / chi phí (ROI sàn) · Đề xuất chỉ là gợi ý, app không đổi ngân sách. Số theo lượt realtime 30 phút (07:00–22:00).</div>`;
+}
+function nutKyGMV(m) {      // v56: Hôm nay · Hôm qua · 3 · 7 · 14 ngày (+ So sánh khi ở kỳ)
+  const ky = ['3','7','14'].indexOf(m) >= 0;
+  return `<div class="filt s">${[['nay','Hôm nay'],['qua','Hôm qua'],['3','3 ngày'],['7','7 ngày'],['14','14 ngày']].map(([k, v]) =>
+    `<button class="${m === k ? 'on' : ''}" onclick="S.gvm='${k}';ve()">${v}</button>`).join('')}${ky ? `<button class="${S.gvss ? 'on' : ''}" onclick="S.gvss=!S.gvss;ve()">So sánh</button>` : ''}</div>`;
+}
+function veGMVKy(G5, ds, m) {
+  const K = (G5.ky || {})[m];
+  const dm = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '';
+  let h = `<div class="filt s">${ds.map(x => `<button class="${x.vt === S.gvs ? 'on' : ''}" onclick="S.gvs='${esc(x.vt)}';ve()">${esc(x.vt)}</button>`).join('')}</div>` + nutKyGMV(m);
+  if (!K) return h + '<div class="c sm">Máy chưa gửi số theo kỳ (app cũ hơn v56).</div>';
+  if (K.loi) return h + loiKhoi(K);
+  const sh = (K.shops || []).find(x => x.vt === S.gvs); if (!sh) return h + '<div class="c sm">Chưa có shop này.</div>';
+  const n = Number(m), t = sh.t, t0 = sh.t0, ss = !!S.gvss;
+  const dp = (a, b) => b ? `<i class="${a >= b ? 'up' : 'dn'}">${a >= b ? '▲' : '▼'}${Math.abs(Math.round((a - b) / b * 100))}%</i>` : '';
+  h += `<div class="c"><h4><span>${esc(sh.vt)} · ${n} ngày ${dm(K.tu)}–${dm(K.den)}</span><span class="chip g">${sh.camps.length} camp</span></h4>
+   <div class="kv"><span>Chi phí GMV video</span><span><b>${ff(t.cp)}</b> · TB ${ff(t.chi_ngay)}/ngày${t.pns_ngay != null ? ' (' + pt0(t.pns_ngay) + ' NS)' : ''} ${ss ? dp(t.cp, t0.cp) : ''}</span>
+   <span>GMV · ROI</span><span>${ff(t.gmv)} ${ss ? dp(t.gmv, t0.gmv) : ''} · ${t.roi == null ? '—' : r2(t.roi)}</span>
+   <span>Đơn · CPA</span><span>${ff(t.don)} ${ss ? dp(t.don, t0.don) : ''} · ${ff(t.cpa)}</span>
+   ${ss ? `<span>Kỳ trước ${dm(K.tu0)}–${dm(K.den0)}</span><span>CP ${ff(t0.cp)} · GMV ${ff(t0.gmv)} · ROI ${t0.roi == null ? '—' : r2(t0.roi)} · ${ff(t0.don)} đơn</span>` : ''}
+   <span>Có số</span><span>${sh.co}/${n} ngày${ss ? ` · kỳ trước ${sh.co0}/${n}` : ''}${sh.f3 == null ? '' : sh.f3 ? ' · <b style="color:var(--warn)">lệch F3</b>' : ' · khớp F3'}</span></div>
+   ${sh.thieu || (ss && sh.thieu0) ? `<div class="sm" style="color:var(--warn)">⏳ Còn thiếu ${sh.thieu + (ss ? sh.thieu0 : 0)} ngày — máy đọc ở lượt realtime kế.</div>` : ''}
+   ${sh.viec ? `<div class="sm" style="margin-top:4px"><b>Việc cần làm (video):</b> ${esc(sh.viec)}</div>` : ''}</div><div class="c">`;
+  const MAU = {bad: 'b', ok: '', warn: 'w', g: 'g'};
+  sh.camps.forEach(c => {
+    const v = c.k, v0 = c.k0; if (!v && !v0) return;
+    const cp = v ? v[0] : 0, gmv = v ? v[1] : 0, don = v ? v[2] : 0, nd = v ? v[3] : 0, cn = nd ? cp / nd : 0;
+    h += `<div style="padding:7px 0;border-bottom:1px solid var(--line)"><div class="row"><b style="font-size:12.5px">${esc(c.ten)}</b><span class="chip ${c.tt === 'Đang chạy' ? '' : 'g'}">${esc(c.tt)}</span></div>
+      <div class="row sm"><span>${ff(cp)} · TB ${ff(cn)}/ngày${c.ns ? ' (' + pt0(cn / c.ns) + ' NS)' : ''}</span><span>${nd}/${n} ngày</span></div>
+      <div class="row sm"><span>GMV ${ff(gmv)} · ${ff(don)} đơn · ROI ${cp ? r2(gmv / cp) : '—'} / MT ${c.mt == null ? '—' : r2(c.mt)}</span><span class="chip ${MAU[c.dm] || 'g'}">${esc(c.dx)}</span></div>
+      ${ss && v0 ? `<div class="sm">Kỳ trước: CP ${ff(v0[0])} ${dp(cp, v0[0])} · GMV ${ff(v0[1])} ${dp(gmv, v0[1])} · ${ff(v0[2])} đơn · ROI ${v0[0] ? r2(v0[1] / v0[0]) : '—'}</div>` : ''}
+      ${c.v ? `<div class="sm" style="${c.vc ? 'color:var(--bad);font-weight:600' : ''}">Việc cần làm: ${esc(c.v)}</div>` : ''}</div>`;
+  });
+  return h + `</div><div class="sm">Kỳ tính đến hôm qua (không gồm hôm nay) · ngân sách / trạng thái = hiện tại · ROI = GMV / chi phí.</div>`;
+}
+function veTOI() {
+  const T = D.toi_uu_video; if (!T) return '<div class="c sm">Máy chưa gửi số Tối ưu video (app cũ hơn v55).</div>';
+  if (T.loi) return loiKhoi(T);
+  if (!(T.shops || []).length) return '<div class="c sm">Chưa phân tích Tối ưu video shop nào (làm trên máy).</div>';
+  return T.shops.map(x => x.loi ? `<div class="c sm">${esc(x.vt)}: ${esc(x.loi)}</div>` : `<div class="c"><h4><span>${esc(x.vt)}</span><span class="sm">${esc((x.luc || '').slice(5, 16))}</span></h4>
+    <div class="sm">Kỳ ${esc((x.ky || []).map(d => d.slice(8, 10) + '/' + d.slice(5, 7)).join('–'))} · chi phí ${ff(x.cp3)} · ROI thực ${x.roi3 == null ? '—' : r2(x.roi3)}</div>
+    <div class="chips" style="margin:6px 0">${Object.entries(x.dem || {}).map(([k, n]) => `<span class="chip ${/CỨU|BOOST|NHÂN/.test(k) ? '' : /LOẠI|KIỂM/.test(k) ? 'w' : 'g'}">${esc(k)} ${n}</span>`).join(' ')}</div>
+    ${(x.ds || []).map(v => `<div class="sm" style="padding:3px 0"><b>${esc(v.nhom)}</b> · ${esc(v.camp)} · …${esc(v.vid)}<br>${esc(v.ly_do)}</div>`).join('')}
+    ${(x.canh_bao || []).map(c => `<div class="sm" style="color:var(--warn)">${esc(c)}</div>`).join('')}</div>`).join('') +
+    '<div class="sm">Chỉ xem — Tăng cường / Loại video vẫn xác nhận trên máy (tab Quảng cáo › Tối ưu video).</div>';
+}
+const V = {pt: vePT, qc: veQC3, ht: veHT, sl: veSL, kn: veKN};
 tai();
 </script>
 </body>
