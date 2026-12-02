@@ -146,7 +146,13 @@ textarea{font:inherit;font-size:14px;width:100%;min-height:72px;border:1px solid
 .bang.do .t{color:var(--bad)}
 .bang ul{margin:0;padding-left:18px;font-size:12.5px}
 .bang li{margin:2px 0}
-.kok{color:var(--ok)}.kw{color:var(--warn)}.kb{color:var(--bad)}
+.kok{color:var(--ok)}.kw{color:var(--warn)}.kb{color:var(--bad)}.kg{color:var(--gray)}
+.tb td small.k{display:block;font-size:10px;font-weight:600;line-height:1.2;margin-top:1px}
+.khk{display:flex;justify-content:space-between;gap:4px;font-size:11px;color:var(--mut);margin-top:5px;line-height:1.3}
+.kpi4 .khk b{font-size:11px}.kpi4 .khk span{font-size:11px}
+.kpi4 div.khk{background:none;border:0;border-radius:0;padding:0}
+.kpi4 div.khb2{border:0;padding:0;border-radius:3px;background:var(--line)}.kpi4 .khb2 i{margin:0}
+.khb2{height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:2px}.khb2 i{display:block;height:100%}
 .kpi4 div.wn{border-color:var(--warn)}
 /* v58 · Kế hoạch tháng (demo_ke_hoach_thang.html mục ④) */
 .kh .khs{border-bottom:1px solid var(--line);padding:7px 0}.kh .khs:last-child{border-bottom:0}
@@ -447,9 +453,29 @@ function ghiRT(T, ds) {     // dòng nhỏ dưới ô KPI Hôm nay
   const co = T.sh - ds.length;
   return ds.length ? nGhi('kw', `⚠ ${co}/${T.sh} shop · thiếu ${esc(ds.slice(0, 2).join(', '))}${ds.length > 2 ? '…' : ''}`) : nGhi('kok', `đủ ${T.sh}/${T.sh} shop`);
 }
-function oT(v, n, tong) {   // ô bảng từng shop: số + số mũ ngày thiếu; đỏ khi thiếu ≥ nửa kỳ
-  if (!n) return `<td>${v}</td>`;
-  return `<td class="${tong && n * 2 >= tong ? 'kb' : 'kw'}">${v}<sup class="t">${n}</sup></td>`;
+function oT(v, n, tong, phu) {   // ô bảng từng shop: số + số mũ ngày thiếu; đỏ khi thiếu ≥ nửa kỳ · v59: phu = dòng KH nhỏ
+  if (!n) return `<td>${v}${phu || ''}</td>`;
+  return `<td class="${tong && n * 2 >= tong ? 'kb' : 'kw'}">${v}<sup class="t">${n}</sup>${phu || ''}</td>`;
+}
+/* v59 · KH kỳ (demo_tong_quan_ke_hoach.html): máy gửi khoá kh = {t: tổng, s: {vt: …}} trong từng kỳ + realtime — màu máy tính sẵn
+   (ke_hoach.mau_pct / mau_roi), trang không giữ luật riêng. Không có khoá (app cũ / chưa nhập kế hoạch) → hiện như cũ. */
+const mauK = m => m === 'tot' ? 'kok' : m === 'tb' ? 'kw' : m === 'xau' ? 'kb' : 'kg';
+const nenK = m => m === 'tot' ? 'd-ok' : m === 'tb' ? 'd-warn' : m === 'xau' ? 'd-bad' : 'd-gray';
+function khKy(K) { const X = K.rt ? (K.R && K.R.kh) : (K.k && K.k.kh); return X && !X.loi && (X.t || X.s) ? X : null; }
+function khChon(X) { return S.shop === 'Tất cả' ? (X.t || null) : ((X.s || {})[S.shop] || null); }
+const khNg = x => x && x.n != null ? ` (${x.n}/${x.N} ngày)` : '';
+function khO(x, k) {        // dòng nhỏ dưới số trong bảng shop: k = g | c | r
+  if (!x) return k === 'g' ? '<small class="k kg">chưa có KH</small>' : '';
+  if (k === 'r') return x.r ? `<small class="k ${mauK(x.mr)}">MT ${r2k(x.r)}</small>` : '';
+  const p = x['p' + k];
+  return `<small class="k ${mauK(x['m' + k])}">KH ${t1(x[k])}${p != null ? ' · ' + Math.round(p * 100) + '%' : ''}${khNg(x)}</small>`;
+}
+function khThe(x, k, nhan, roiTT) {   // dòng KH + thanh % dưới ô KPI: k = g | d | c | r
+  if (!x) return '<small class="n kg">chưa có KH</small>';
+  let trai, phai, p, m;
+  if (k === 'r') { if (!x.r) return ''; m = x.mr; trai = 'ROI MT ' + r2k(x.r); phai = m === 'tot' ? 'đạt MT' : m === 'xau' ? 'thấp hơn MT' : '—'; p = roiTT ? roiTT / x.r : null; }
+  else { m = x['m' + k]; p = x['p' + k]; trai = nhan + ' ' + t1(x[k]) + ' tr' + khNg(x); phai = p != null ? Math.round(p * 100) + '%' : '—'; }
+  return `<div class="khk"><span>${trai}</span><b class="${mauK(m)}">${phai}</b></div><div class="khb2"><i class="${nenK(m)}" style="width:${Math.max(0, Math.min(100, (p || 0) * 100))}%"></i></div>`;
 }
 function veKy() {
   const hq = D.ky && D.ky.hom_qua ? D.ky.hom_qua : G.bay_gio.slice(0, 10);
@@ -498,11 +524,14 @@ function veKy() {
     n.wg = TR.gmv.length ? WN : ''; n.wd = TR.dt.length ? WN : ''; n.wc = TR.cp.length ? WN : ''; n.wr = TR.roi.length ? WN : '';
     h += bangRT(TR, K.shops);
   }
+  // v59 · KH kỳ (máy v59 gửi khoá kh trong từng kỳ / realtime; không có → hiện như cũ)
+  const KX = khKy(K), kx = KX ? khChon(KX) : null, khN = rt ? (K.cu ? 'KH ngày ' + esc(K.nd) : 'KH cả ngày') : 'KH kỳ';
+  const kt = k => KX ? khThe(kx, k, k === 'c' ? 'Trần ' + khN : khN, t.roi) : '';
   h += `<div class="kpi4">
-   <div${n.wg}><span>GMV ${rt ? (K.cu ? 'ngày ' + esc(K.nd) : 'hôm nay') : esc(K.nhan)}</span><b>${tr(t.gmv)}</b><i class="sm">tr</i>${gc}${n.g}</div>
-   <div${n.wd}><span>DT thuần ${rt ? '(GMV − hủy, tạm tính)' : '(sau hủy, hoàn)'}</span><b>${tr(t.dt)}</b><i class="sm">tr</i>${rt ? '' : dl(t.dt, t.dt0)}${n.d}</div>
-   <div${n.wc}><span>Chi phí QC</span><b>${t.coCp ? tr(t.cp) : '—'}</b><i class="sm">tr</i>${!rt && t.coCp && t.coCp0 ? dl(t.cp, t.cp0) : ''}${n.c}</div>
-   <div${n.wr}><span>ROI (DT thuần / CP)</span><b>${t.roi ? r2(t.roi) : '—'}</b>${!rt && t.roi0 ? `<i class="sm">trước ${r2(t.roi0)}</i>` : ''}${n.r}</div></div>
+   <div${n.wg}><span>GMV ${rt ? (K.cu ? 'ngày ' + esc(K.nd) : 'hôm nay') : esc(K.nhan)}</span><b>${tr(t.gmv)}</b><i class="sm">tr</i>${gc}${n.g}${kt('g')}</div>
+   <div${n.wd}><span>DT thuần ${rt ? '(GMV − hủy, tạm tính)' : '(sau hủy, hoàn)'}</span><b>${tr(t.dt)}</b><i class="sm">tr</i>${rt ? '' : dl(t.dt, t.dt0)}${n.d}${kt('d')}</div>
+   <div${n.wc}><span>Chi phí QC${rt && KX ? ' (GMV Max, chưa gồm Ads Mgr)' : ''}</span><b>${t.coCp ? tr(t.cp) : '—'}</b><i class="sm">tr</i>${!rt && t.coCp && t.coCp0 ? dl(t.cp, t.cp0) : ''}${n.c}${kt('c')}</div>
+   <div${n.wr}><span>ROI (DT thuần / CP)</span><b>${t.roi ? r2(t.roi) : '—'}</b>${!rt && t.roi0 ? `<i class="sm">trước ${r2(t.roi0)}</i>` : ''}${n.r}${kt('r')}</div></div>
    ${t.thieu.length ? `<div class="sm">CP, ROI chưa gồm ${esc(t.thieu.join(', '))} (thiếu quyền Quảng cáo / chưa có file chi phí).</div>` : ''}
    ${t.loi.length ? `<div class="sm" style="color:var(--warn)">${esc(t.loi.join(' · '))}</div>` : ''}
    ${!rt && K.k && K.k.nhan0 ? `<div class="sm">So kỳ trước ${esc(K.k.nhan0)}</div>` : ''}`;
@@ -510,21 +539,24 @@ function veKy() {
   let coSao = false, coMu = false;
   const rows = Object.entries(K.shops).map(([vt, s]) => {
     if (s.loi_shop) return `<tr><td>${esc(vt)}</td><td colspan="${rt ? 5 : 4}" style="text-align:left;color:var(--warn)">${esc(s.loi_shop)}</td></tr>`;
+    const kv = KX ? ((KX.s || {})[vt] || null) : undefined, ko = k => kv === undefined ? '' : khO(kv, k);   // v59: KH nhỏ dưới số
     if (rt) {
       const huy = s.don_huy == null && cc(s, 'huy') ? CC : `${so(s.don_huy)}/${so(s.don_tao)}`;
-      return `<tr><td>${esc(vt)}</td><td>${s.gmv == null && cc(s, 'gmv') ? CC : tr(s.gmv)}</td><td>${s.dt == null && (cc(s, 'dt') || cc(s, 'huy')) ? CC : tr(s.dt)}</td>`
-        + `<td>${s.cp == null && cc(s, 'cp') ? CC : s.cp == null ? '—' : tr(s.cp)}</td><td${s.thieu_rt && !(s.cp && s.dt != null) ? ' class="kw"' : ''}>${s.cp && s.dt != null ? r2(s.dt / s.cp) : '—'}</td><td>${huy}</td></tr>`;
+      return `<tr><td>${esc(vt)}</td><td>${s.gmv == null && cc(s, 'gmv') ? CC : tr(s.gmv)}${ko('g')}</td>`
+        + `<td>${s.cp == null && cc(s, 'cp') ? CC : s.cp == null ? '—' : tr(s.cp)}${ko('c')}</td><td${s.thieu_rt && !(s.cp && s.dt != null) ? ' class="kw"' : ''}>${s.cp && s.dt != null ? r2(s.dt / s.cp) : '—'}${ko('r')}</td>`
+        + `<td>${s.dt == null && (cc(s, 'dt') || cc(s, 'huy')) ? CC : tr(s.dt)}</td><td>${huy}</td></tr>`;
     }
     const th = s.thieu, N = s.so_ngay_tinh || 0, roi = s.cpr ? r2(s.dtr / s.cpr) : '—';
-    if (!th) return `<tr><td>${esc(vt)}</td><td>${tr(s.gmv)}</td><td>${tr(s.dt)}</td><td>${s.cp == null ? '—' : tr(s.cp)}</td><td>${roi}</td></tr>`;
+    if (!th) return `<tr><td>${esc(vt)}</td><td>${tr(s.gmv)}${ko('g')}</td><td>${s.cp == null ? '—' : tr(s.cp)}${ko('c')}</td><td>${roi}${ko('r')}</td><td>${tr(s.dt)}</td></tr>`;
     if (th.gmv.length || th.dt.length || th.cp.length) coMu = true;
     const sao = !!(s.cpr && N && (s.ngay_roi || 0) * 2 < N); if (sao) coSao = true;
-    return `<tr><td>${esc(vt)}</td>${oT(tr(s.gmv), th.gmv.length, N)}${oT(tr(s.dt), th.dt.length, N)}${s.khong_quyen_qc ? '<td class="kw">QC</td>' : oT(s.cp == null ? '—' : tr(s.cp), th.cp.length, N)}<td${sao ? ' class="kw"' : ''}>${roi}${sao ? '*' : ''}</td></tr>`;
+    return `<tr><td>${esc(vt)}</td>${oT(tr(s.gmv), th.gmv.length, N, ko('g'))}${s.khong_quyen_qc ? '<td class="kw">QC</td>' : oT(s.cp == null ? '—' : tr(s.cp), th.cp.length, N, ko('c'))}<td${sao ? ' class="kw"' : ''}>${roi}${sao ? '*' : ''}${ko('r')}</td>${oT(tr(s.dt), th.dt.length, N)}</tr>`;
   }).join('');
   const ghiBang = rt ? (TR && TR.co ? `<div class="sm" style="margin-top:4px">${CC} = máy chưa đọc được số này (khác với 0)</div>` : '')
     : TK && (coMu || coSao || TK.kqq.length) ? `<div class="sm" style="margin-top:4px">Số mũ = số ngày thiếu file, số đang thấp hơn thực (vd CP<sup class="t">2</sup> = thiếu file chi phí 2 ngày) · <span class="kb">đỏ</span> = thiếu ≥ nửa kỳ${coSao ? ' · * ROI tính trên chưa tới nửa số ngày' : ''}${TK.kqq.length ? ' · QC = thiếu quyền Quảng cáo' : ''}</div>` : '';
   h += `<div class="c"><h4><span>Từng shop · ${esc(K.nhan)}</span><span class="sm">tr đồng</span></h4><div class="tb"><table>
-    <tr><th>Shop</th><th>GMV</th><th>DT thuần</th><th>CP QC</th><th>ROI</th>${rt ? '<th>Hủy/đơn</th>' : ''}</tr>${rows}</table></div>${ghiBang}</div>`;
+    <tr><th>Shop</th><th>GMV</th><th>Chi phí</th><th>ROI</th><th>DT thuần</th>${rt ? '<th>Hủy/đơn</th>' : ''}</tr>${rows}</table></div>${ghiBang}
+    ${KX ? `<div class="sm" style="margin-top:4px">Dòng nhỏ = ${rt ? 'KH cả ngày' : 'KH kỳ (cộng KH từng ngày)'} · % đạt (GMV xanh ≥100%, vàng 90–99%, đỏ &lt;90% · Chi phí là trần: xanh ≤100%, vàng 100–110%, đỏ &gt;110% · ROI xanh ≥ MT) · Chi phí = GMV Max + Ads Manager${rt ? ' — realtime chỉ GMV Max, chưa gồm Ads Mgr' : ''}</div>` : ''}</div>`;
   if (rt) {   // v54: chuyển đổi hôm nay từng shop (số realtime tới mốc cuối)
     const cv = Object.entries(K.shops).filter(([vt, s]) => !s.loi_shop && (S.shop === 'Tất cả' || vt === S.shop)).map(([vt, s]) =>
       `<tr><td>${esc(vt)}</td><td>${fk(s.ht)}</td><td>${fk(s.nh)}</td><td>${pc(s.nh || 0, s.ht)}</td><td>${so(s.don)}</td><td>${pc(s.don || 0, s.nh)}</td><td>${s.don ? fk(Math.round((s.gmv || 0) / s.don)) : '—'}</td></tr>`).join('');
