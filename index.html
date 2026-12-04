@@ -152,6 +152,7 @@ textarea{font:inherit;font-size:14px;width:100%;min-height:72px;border:1px solid
 .kpi4 .khk b{font-size:11px}.kpi4 .khk span{font-size:11px}
 .kpi4 div.khk{background:none;border:0;border-radius:0;padding:0}
 .kpi4 div.khb2{border:0;padding:0;border-radius:3px;background:var(--line)}.kpi4 .khb2 i{margin:0}
+.kpi4 div.khb3{border:0;padding:0;border-radius:3px;background:var(--line);height:5px;position:relative;margin-top:2px}.khb3 i{display:block;height:100%;background:var(--acc);border-radius:3px;margin:0}.khb3 u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--fg)}
 .khb2{height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:2px}.khb2 i{display:block;height:100%}
 .kpi4 div.wn{border-color:var(--warn)}
 /* v58 · Kế hoạch tháng (demo_ke_hoach_thang.html mục ④) */
@@ -239,7 +240,7 @@ let S = {tab:'pt', loc:'Tất cả', htm:'tq', ngay:-1, khach:null, ls:{}, cho:{
 let G = null, D = null, MAY = '', LUC = null, TRE = 0, LENH = [];
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const tr = x => x == null ? '—' : (x / 1e6).toLocaleString('vi-VN', {minimumFractionDigits:2, maximumFractionDigits:2});
+const tr = x => x == null ? '—' : (Math.round(x / 1e4) / 100 + 0).toLocaleString('vi-VN', {minimumFractionDigits:2, maximumFractionDigits:2});
 const so = x => x == null ? '—' : Number(x).toLocaleString('vi-VN');
 const fk = x => x == null ? '—' : (x >= 1000 ? (x / 1000).toLocaleString('vi-VN', {maximumFractionDigits:1}) + 'k' : String(x));
 const pc = (a, b) => b ? (a / b * 100).toLocaleString('vi-VN', {maximumFractionDigits:2}) + '%' : '—';
@@ -305,7 +306,7 @@ function loiKhoi(k) { return k && k.loi ? `<div class="c sl b"><b>Không gom đ�
 /* ===== 1 · Phân tích ===== */
 /* v21: hàng kỳ ⚡ Hôm nay (realtime) · Hôm qua · 3 · 7 · 30 ngày (máy gửi sẵn) · Tùy chọn (lệnh phan_tich_ky) */
 const KY = [['rt','⚡ Hôm nay'],['hq','Hôm qua'],['3n','3 ngày'],['7n','7 ngày'],['30n','30 ngày'],['tc','Tùy chọn']];
-const r2 = x => x == null ? '—' : x.toLocaleString('vi-VN', {minimumFractionDigits:2, maximumFractionDigits:2});
+const r2 = x => x == null || !isFinite(x) ? '—' : (Math.round(x * 100) / 100 + 0).toLocaleString('vi-VN', {minimumFractionDigits:2, maximumFractionDigits:2});
 const pcv = v => (v * 100).toLocaleString('vi-VN', {maximumFractionDigits:1}) + '%';
 function soKy() {
   if (S.ky === 'rt') { const R0 = D.realtime; if (!R0 || R0.loi) return {loi: R0};
@@ -478,6 +479,21 @@ function khO(x, k) {        // dòng nhỏ dưới số trong bảng shop: k = g
   const p = x['p' + k];
   return `<small class="k ${mauK(x['m' + k])}">KH ${t1(x[k])}${p != null ? ' · ' + Math.round(p * 100) + '%' : ''}${khNg(x)}</small>`;
 }
+/* v63 · dòng "Tháng · KH x tr · %" dưới thẻ GMV / DT / CP (số MKT cả tháng tới nay / KH tháng; vạch = mức phải đạt theo lịch).
+   Lấy khối ke_hoach (01 → mốc hôm qua); ⚡ Hôm nay cộng thêm số MKT realtime hôm nay. Không có khối → không hiện. */
+function khThang(k, K, t) {
+  const KH = D.ke_hoach; if (!KH || KH.loi || !KH.tong || k === 'r') return '';
+  const x = S.shop === 'Tất cả' ? KH.tong : (KH.shops || []).find(o => o.vt === S.shop); if (!x) return '';
+  const f = {g: ['gmv', 'gmv_kh'], d: ['dt', 'dt_kh'], c: ['cp', 'cp_kh']}[k], kh = x[f[1]];
+  if (!kh) return '';
+  let tt = x[f[0]] || 0;
+  const hn = G.bay_gio.slice(0, 10);
+  if (K.rt && !K.cu && String(KH.moc || '') < hn && hn.slice(0, 7) === String(KH.thang || '').slice(0, 7))
+    tt += k === 'g' ? (t.coGl ? t.gmv - t.gl : t.gmv) : k === 'd' ? (t.coM ? t.dm : t.dt) : (t.coM ? t.cm : t.cp);
+  const p = tt / kh, ty = Math.min(99.5, (KH.ty || 0) * 100);
+  return `<div class="khk"><span>Tháng ${esc(String(KH.thang || '').slice(5, 7))} · KH ${t0(kh)} tr</span><b>${Math.round(p * 100)}%</b></div>`
+    + `<div class="khb3"><i style="width:${Math.max(0, Math.min(100, p * 100))}%"></i><u style="left:${ty}%"></u></div>`;
+}
 function khThe(x, k, nhan, roiTT) {   // dòng KH + thanh % dưới ô KPI: k = g | d | c | r
   if (!x) return '<small class="n kg">chưa có KH</small>';
   let trai, phai, p, m;
@@ -533,8 +549,8 @@ function veKy() {
     h += bangRT(TR, K.shops);
   }
   // v59 · KH kỳ (máy v59 gửi khoá kh trong từng kỳ / realtime; không có → hiện như cũ)
-  const KX = khKy(K), kx = KX ? khChon(KX) : null, khN = rt ? (K.cu ? 'KH ngày ' + esc(K.nd) : 'KH cả ngày') : 'KH kỳ';
-  const kt = k => KX ? khThe(kx, k, k === 'c' ? 'Trần ' + khN : khN, t.roiM) : '';   // v62: ROI so MT = ROI MKT
+  const KX = khKy(K), kx = KX ? khChon(KX) : null, khN = rt ? 'Tiến độ ngày' + (K.cu ? ' ' + esc(K.nd) : '') + ' · KH' : 'KH kỳ';
+  const kt = k => (KX ? khThe(kx, k, k === 'c' ? (rt ? khN.replace(' · KH', ' · Trần') : 'Trần ' + khN) : khN, t.roiM) : '') + khThang(k, K, t);   // v62: ROI so MT = ROI MKT
   const mkT = v => t.coM ? `<small class="mk">MKT (trừ LIVE) ${v}</small>` : '';
   h += `<div class="kpi4">
    <div${n.wg}><span>GMV ${rt ? (K.cu ? 'ngày ' + esc(K.nd) : 'hôm nay') : esc(K.nhan)}</span><b>${tr(t.gmv)}</b><i class="sm">tr</i>${t.coGl ? `<small class="mk">MKT (trừ LIVE) ${tr(t.gmv - t.gl)} tr</small><small class="n kg">LIVE ${tr(t.gl)} tr</small>` : ''}${gc}${n.g}${kt('g')}</div>
@@ -552,7 +568,7 @@ function veKy() {
     // v61: ô GMV 3 dòng — tổng / MKT (trừ LIVE, xanh) / KH · % (máy tính % trên MKT)
     const mk = 'gl' in s && s.gmv != null ? `<small class="mk">MKT ${tr(s.gmv - (s.gl || 0))}</small>` : '';
     // v62: CP / ROI / DT thuần cũng có dòng MKT (trừ LIVE) — máy v62 gửi dm, cm (+ dtrm/cprm kỳ file)
-    const coM = 'dm' in s, rM = rt ? (s.cm && s.dm != null ? s.dm / s.cm : null) : (s.cprm ? s.dtrm / s.cprm : null);
+    const coM = 'dm' in s, rM = rt ? (s.cm > 0 && s.dm != null ? s.dm / s.cm : null) : (s.cprm ? s.dtrm / s.cprm : null);
     const mkx = {g: mk,
       c: coM && s.cp != null ? `<small class="mk">MKT ${tr(s.cm != null ? s.cm : s.cp)}</small>` : '',
       r: coM && (rt ? s.cp && s.dt != null : s.cpr) ? `<small class="mk">MKT ${r2(rM)}</small>` : '',
@@ -593,7 +609,7 @@ function veKy() {
   return h;
 }
 /* v58 · Kế hoạch tháng: máy gửi khối ke_hoach (tháng của hôm qua, mốc hôm qua) — chưa nhập kế hoạch thì không có khối này */
-const t1 = x => x == null ? '—' : (x / 1e6).toLocaleString('vi-VN', {minimumFractionDigits:1, maximumFractionDigits:1});
+const t1 = x => x == null ? '—' : (Math.round(x / 1e5) / 10 + 0).toLocaleString('vi-VN', {minimumFractionDigits:1, maximumFractionDigits:1});
 const t0 = x => x == null ? '—' : (x / 1e6).toLocaleString('vi-VN', {maximumFractionDigits:0});
 const pk = x => x == null ? '—' : Math.round(x * 100) + '%';
 const r2k = x => x == null ? '—' : (Number(x) + 0).toLocaleString('vi-VN', {minimumFractionDigits:2, maximumFractionDigits:2});
