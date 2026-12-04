@@ -160,6 +160,9 @@ textarea{font:inherit;font-size:14px;width:100%;min-height:72px;border:1px solid
 .kh .khb i{display:block;height:100%;background:var(--acc)}.kh .khb u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--fg)}
 .kh .tot{color:var(--ok);font-weight:600}.kh .xau{color:var(--bad);font-weight:600}.kh .tb{color:var(--warn);font-weight:600}
 .kpi4 small.n{display:block;font-size:11px;margin-top:2px;line-height:1.3}
+/* v61 · GMV Team MKT = GMV tổng − nguồn LIVE (demo_gmv_mkt_v61.html) — % KH GMV máy tính trên số MKT */
+.kpi4 small.mk{display:block;font-size:12.5px;font-weight:700;color:var(--ok);margin-top:1px}
+.tb td small.mk{display:block;font-size:10.5px;font-weight:700;color:var(--ok);line-height:1.2;margin-top:1px}
 sup.t{color:var(--warn);font-weight:700;font-size:9.5px;margin-left:1px}
 .kb sup.t{color:var(--bad)}
 .bar.thieu{outline:2px dashed var(--bad);outline-offset:1px}
@@ -315,17 +318,22 @@ function soKy() {
   return {shops:K.shops, top:K.top, nhan:K.nhan, k:K};
 }
 function tongKy(sh, rt) {
-  const t = {gmv:0, dt:0, cp:0, gmv0:0, dt0:0, cp0:0, dr:0, cr:0, dr0:0, cr0:0, coCp:false, coCp0:false, thieu:[], loi:[]};
+  const t = {gmv:0, dt:0, cp:0, gmv0:0, dt0:0, cp0:0, dr:0, cr:0, dr0:0, cr0:0, coCp:false, coCp0:false, thieu:[], loi:[], gl:0, coGl:false,
+             dm:0, cm:0, drm:0, crm:0, coM:false};
   Object.entries(sh).forEach(([vt, s]) => {
     if (S.shop !== 'Tất cả' && vt !== S.shop) return;
     if (s.loi_shop) { t.loi.push(vt + ': ' + s.loi_shop); return; }
     t.gmv += s.gmv || 0; t.dt += s.dt || 0; t.gmv0 += s.gmv0 || 0; t.dt0 += s.dt0 || 0;
+    if ('gl' in s) { t.coGl = true; t.gl += s.gl || 0; }      // v61: máy v61 gửi gl = GMV nguồn LIVE
+    // v62: máy v62 gửi dm / cm = DT thuần / chi phí Team MKT (trừ LIVE), dtrm / cprm = ROI MKT (kỳ file)
+    if ('dm' in s) { t.coM = true; t.dm += s.dm != null ? s.dm : (s.dt || 0); t.cm += s.cm != null ? s.cm : (s.cp || 0); }
     if (s.cp != null) { t.cp += s.cp; t.coCp = true; } else t.thieu.push(vt);
     if (s.cp0 != null) { t.cp0 += s.cp0; t.coCp0 = true; }
-    if (rt) { if (s.cp && s.dt != null) { t.dr += s.dt; t.cr += s.cp; } }
-    else { t.dr += s.dtr || 0; t.cr += s.cpr || 0; t.dr0 += s.dtr0 || 0; t.cr0 += s.cpr0 || 0; }
+    if (rt) { if (s.cp && s.dt != null) { t.dr += s.dt; t.cr += s.cp; } if (s.cm && s.dm != null) { t.drm += s.dm; t.crm += s.cm; } }
+    else { t.dr += s.dtr || 0; t.cr += s.cpr || 0; t.dr0 += s.dtr0 || 0; t.cr0 += s.cpr0 || 0; t.drm += s.dtrm || 0; t.crm += s.cprm || 0; }
   });
-  t.roi = t.cr ? t.dr / t.cr : null; t.roi0 = t.cr0 ? t.dr0 / t.cr0 : null; return t;
+  t.roi = t.cr ? t.dr / t.cr : null; t.roi0 = t.cr0 ? t.dr0 / t.cr0 : null;
+  t.roiM = t.coM ? (t.crm ? t.drm / t.crm : null) : t.roi; return t;
 }
 function topKy(rows) {
   let ds = (rows || []).filter(r => S.shop === 'Tất cả' || r[0] === S.shop)
@@ -526,12 +534,13 @@ function veKy() {
   }
   // v59 · KH kỳ (máy v59 gửi khoá kh trong từng kỳ / realtime; không có → hiện như cũ)
   const KX = khKy(K), kx = KX ? khChon(KX) : null, khN = rt ? (K.cu ? 'KH ngày ' + esc(K.nd) : 'KH cả ngày') : 'KH kỳ';
-  const kt = k => KX ? khThe(kx, k, k === 'c' ? 'Trần ' + khN : khN, t.roi) : '';
+  const kt = k => KX ? khThe(kx, k, k === 'c' ? 'Trần ' + khN : khN, t.roiM) : '';   // v62: ROI so MT = ROI MKT
+  const mkT = v => t.coM ? `<small class="mk">MKT (trừ LIVE) ${v}</small>` : '';
   h += `<div class="kpi4">
-   <div${n.wg}><span>GMV ${rt ? (K.cu ? 'ngày ' + esc(K.nd) : 'hôm nay') : esc(K.nhan)}</span><b>${tr(t.gmv)}</b><i class="sm">tr</i>${gc}${n.g}${kt('g')}</div>
-   <div${n.wd}><span>DT thuần ${rt ? '(GMV − hủy, tạm tính)' : '(sau hủy, hoàn)'}</span><b>${tr(t.dt)}</b><i class="sm">tr</i>${rt ? '' : dl(t.dt, t.dt0)}${n.d}${kt('d')}</div>
-   <div${n.wc}><span>Chi phí QC${rt && KX ? ' (GMV Max, chưa gồm Ads Mgr)' : ''}</span><b>${t.coCp ? tr(t.cp) : '—'}</b><i class="sm">tr</i>${!rt && t.coCp && t.coCp0 ? dl(t.cp, t.cp0) : ''}${n.c}${kt('c')}</div>
-   <div${n.wr}><span>ROI (DT thuần / CP)</span><b>${t.roi ? r2(t.roi) : '—'}</b>${!rt && t.roi0 ? `<i class="sm">trước ${r2(t.roi0)}</i>` : ''}${n.r}${kt('r')}</div></div>
+   <div${n.wg}><span>GMV ${rt ? (K.cu ? 'ngày ' + esc(K.nd) : 'hôm nay') : esc(K.nhan)}</span><b>${tr(t.gmv)}</b><i class="sm">tr</i>${t.coGl ? `<small class="mk">MKT (trừ LIVE) ${tr(t.gmv - t.gl)} tr</small><small class="n kg">LIVE ${tr(t.gl)} tr</small>` : ''}${gc}${n.g}${kt('g')}</div>
+   <div${n.wd}><span>DT thuần ${rt ? '(GMV − hủy, tạm tính)' : '(sau hủy, hoàn)'}</span><b>${tr(t.dt)}</b><i class="sm">tr</i>${mkT(tr(t.dm) + ' tr')}${rt ? '' : dl(t.dt, t.dt0)}${n.d}${kt('d')}</div>
+   <div${n.wc}><span>Chi phí QC${rt && KX ? ' (GMV Max, chưa gồm Ads Mgr)' : ''}</span><b>${t.coCp ? tr(t.cp) : '—'}</b><i class="sm">tr</i>${t.coCp ? mkT(tr(t.cm) + ' tr') : ''}${!rt && t.coCp && t.coCp0 ? dl(t.cp, t.cp0) : ''}${n.c}${kt('c')}</div>
+   <div${n.wr}><span>ROI (DT thuần / CP)</span><b>${t.roi ? r2(t.roi) : '—'}</b>${t.roi && t.coM ? `<small class="mk">MKT ${r2(t.roiM)}</small>` : ''}${!rt && t.roi0 ? `<i class="sm">trước ${r2(t.roi0)}</i>` : ''}${n.r}${kt('r')}</div></div>
    ${t.thieu.length ? `<div class="sm">CP, ROI chưa gồm ${esc(t.thieu.join(', '))} (thiếu quyền Quảng cáo / chưa có file chi phí).</div>` : ''}
    ${t.loi.length ? `<div class="sm" style="color:var(--warn)">${esc(t.loi.join(' · '))}</div>` : ''}
    ${!rt && K.k && K.k.nhan0 ? `<div class="sm">So kỳ trước ${esc(K.k.nhan0)}</div>` : ''}`;
@@ -539,23 +548,33 @@ function veKy() {
   let coSao = false, coMu = false;
   const rows = Object.entries(K.shops).map(([vt, s]) => {
     if (s.loi_shop) return `<tr><td>${esc(vt)}</td><td colspan="${rt ? 5 : 4}" style="text-align:left;color:var(--warn)">${esc(s.loi_shop)}</td></tr>`;
-    const kv = KX ? ((KX.s || {})[vt] || null) : undefined, ko = k => kv === undefined ? '' : khO(kv, k);   // v59: KH nhỏ dưới số
+    const kv = KX ? ((KX.s || {})[vt] || null) : undefined, ko0 = k => kv === undefined ? '' : khO(kv, k);   // v59: KH nhỏ dưới số
+    // v61: ô GMV 3 dòng — tổng / MKT (trừ LIVE, xanh) / KH · % (máy tính % trên MKT)
+    const mk = 'gl' in s && s.gmv != null ? `<small class="mk">MKT ${tr(s.gmv - (s.gl || 0))}</small>` : '';
+    // v62: CP / ROI / DT thuần cũng có dòng MKT (trừ LIVE) — máy v62 gửi dm, cm (+ dtrm/cprm kỳ file)
+    const coM = 'dm' in s, rM = rt ? (s.cm && s.dm != null ? s.dm / s.cm : null) : (s.cprm ? s.dtrm / s.cprm : null);
+    const mkx = {g: mk,
+      c: coM && s.cp != null ? `<small class="mk">MKT ${tr(s.cm != null ? s.cm : s.cp)}</small>` : '',
+      r: coM && (rt ? s.cp && s.dt != null : s.cpr) ? `<small class="mk">MKT ${r2(rM)}</small>` : '',
+      d: coM && s.dt != null ? `<small class="mk">MKT ${tr(s.dm != null ? s.dm : s.dt)}</small>` : ''};
+    const ko = k => (mkx[k] || '') + (k === 'd' ? '' : ko0(k));
     if (rt) {
       const huy = s.don_huy == null && cc(s, 'huy') ? CC : `${so(s.don_huy)}/${so(s.don_tao)}`;
       return `<tr><td>${esc(vt)}</td><td>${s.gmv == null && cc(s, 'gmv') ? CC : tr(s.gmv)}${ko('g')}</td>`
         + `<td>${s.cp == null && cc(s, 'cp') ? CC : s.cp == null ? '—' : tr(s.cp)}${ko('c')}</td><td${s.thieu_rt && !(s.cp && s.dt != null) ? ' class="kw"' : ''}>${s.cp && s.dt != null ? r2(s.dt / s.cp) : '—'}${ko('r')}</td>`
-        + `<td>${s.dt == null && (cc(s, 'dt') || cc(s, 'huy')) ? CC : tr(s.dt)}</td><td>${huy}</td></tr>`;
+        + `<td>${s.dt == null && (cc(s, 'dt') || cc(s, 'huy')) ? CC : tr(s.dt)}${ko('d')}</td><td>${huy}</td></tr>`;
     }
     const th = s.thieu, N = s.so_ngay_tinh || 0, roi = s.cpr ? r2(s.dtr / s.cpr) : '—';
-    if (!th) return `<tr><td>${esc(vt)}</td><td>${tr(s.gmv)}${ko('g')}</td><td>${s.cp == null ? '—' : tr(s.cp)}${ko('c')}</td><td>${roi}${ko('r')}</td><td>${tr(s.dt)}</td></tr>`;
+    if (!th) return `<tr><td>${esc(vt)}</td><td>${tr(s.gmv)}${ko('g')}</td><td>${s.cp == null ? '—' : tr(s.cp)}${ko('c')}</td><td>${roi}${ko('r')}</td><td>${tr(s.dt)}${ko('d')}</td></tr>`;
     if (th.gmv.length || th.dt.length || th.cp.length) coMu = true;
     const sao = !!(s.cpr && N && (s.ngay_roi || 0) * 2 < N); if (sao) coSao = true;
-    return `<tr><td>${esc(vt)}</td>${oT(tr(s.gmv), th.gmv.length, N, ko('g'))}${s.khong_quyen_qc ? '<td class="kw">QC</td>' : oT(s.cp == null ? '—' : tr(s.cp), th.cp.length, N, ko('c'))}<td${sao ? ' class="kw"' : ''}>${roi}${sao ? '*' : ''}${ko('r')}</td>${oT(tr(s.dt), th.dt.length, N)}</tr>`;
+    return `<tr><td>${esc(vt)}</td>${oT(tr(s.gmv), th.gmv.length, N, ko('g'))}${s.khong_quyen_qc ? '<td class="kw">QC</td>' : oT(s.cp == null ? '—' : tr(s.cp), th.cp.length, N, ko('c'))}<td${sao ? ' class="kw"' : ''}>${roi}${sao ? '*' : ''}${ko('r')}</td>${oT(tr(s.dt), th.dt.length, N, ko('d'))}</tr>`;
   }).join('');
   const ghiBang = rt ? (TR && TR.co ? `<div class="sm" style="margin-top:4px">${CC} = máy chưa đọc được số này (khác với 0)</div>` : '')
     : TK && (coMu || coSao || TK.kqq.length) ? `<div class="sm" style="margin-top:4px">Số mũ = số ngày thiếu file, số đang thấp hơn thực (vd CP<sup class="t">2</sup> = thiếu file chi phí 2 ngày) · <span class="kb">đỏ</span> = thiếu ≥ nửa kỳ${coSao ? ' · * ROI tính trên chưa tới nửa số ngày' : ''}${TK.kqq.length ? ' · QC = thiếu quyền Quảng cáo' : ''}</div>` : '';
   h += `<div class="c"><h4><span>Từng shop · ${esc(K.nhan)}</span><span class="sm">tr đồng</span></h4><div class="tb"><table>
     <tr><th>Shop</th><th>GMV</th><th>Chi phí</th><th>ROI</th><th>DT thuần</th>${rt ? '<th>Hủy/đơn</th>' : ''}</tr>${rows}</table></div>${ghiBang}
+    ${t.coGl ? `<div class="sm" style="margin-top:4px"><b class="kok">MKT</b> = GMV Team MKT = GMV tổng − GMV LIVE công ty (LIVE = đơn LIVE kênh công ty trong file đơn hàng F2, kể cả đơn hủy; LIVE KOC vẫn tính MKT) · % KH GMV tính trên số MKT${t.coM ? ' · DT MKT = DT thuần − DT đơn LIVE công ty (LIVE KOC tính MKT) · CP MKT = chi phí − camp LIVE GMV Max · ROI MKT = DT MKT / CP MKT — % KH, màu, MT tính trên số MKT' : ''}</div>` : ''}
     ${KX ? `<div class="sm" style="margin-top:4px">Dòng nhỏ = ${rt ? 'KH cả ngày' : 'KH kỳ (cộng KH từng ngày)'} · % đạt (GMV xanh ≥100%, vàng 90–99%, đỏ &lt;90% · Chi phí là trần: xanh ≤100%, vàng 100–110%, đỏ &gt;110% · ROI xanh ≥ MT) · Chi phí = GMV Max + Ads Manager${rt ? ' — realtime chỉ GMV Max, chưa gồm Ads Mgr' : ''}</div>` : ''}</div>`;
   if (rt) {   // v54: chuyển đổi hôm nay từng shop (số realtime tới mốc cuối)
     const cv = Object.entries(K.shops).filter(([vt, s]) => !s.loi_shop && (S.shop === 'Tất cả' || vt === S.shop)).map(([vt, s]) =>
@@ -577,20 +596,27 @@ function veKy() {
 const t1 = x => x == null ? '—' : (x / 1e6).toLocaleString('vi-VN', {minimumFractionDigits:1, maximumFractionDigits:1});
 const t0 = x => x == null ? '—' : (x / 1e6).toLocaleString('vi-VN', {maximumFractionDigits:0});
 const pk = x => x == null ? '—' : Math.round(x * 100) + '%';
-const r2k = x => x == null ? '—' : Number(x).toLocaleString('vi-VN', {minimumFractionDigits:2, maximumFractionDigits:2});
+const r2k = x => x == null ? '—' : (Number(x) + 0).toLocaleString('vi-VN', {minimumFractionDigits:2, maximumFractionDigits:2});
 const chipKH = m => m === 'tot' ? '' : m === 'tb' ? ' w' : m === 'xau' ? ' b' : ' g';
 function veKH() {
   const K = D.ke_hoach; if (!K) return '';
   if (K.loi) return loiKhoi(K);
   const thang = String(K.thang || '').slice(5, 7), ty = (K.ty || 0) * 100, T = K.tong;
   const thanh = (a, b) => `<div class="khb"><i style="width:${Math.min(100, b ? a / b * 100 : 0)}%"></i><u style="left:${Math.min(99.5, ty)}%"></u></div>`;
-  const dong = (x, ten, tong) => `<div class="khs"><b>${esc(ten)}</b> <span class="chip${chipKH(x.m)}">${pk(x.td)} tiến độ</span>${x.thieu && !tong ? ` <span class="chip w" title="ngày chưa đủ file chi phí">⚠ ${x.thieu} ngày</span>` : ''}<br>
+  // v62 (demo_tien_do_ngay_v62.html): ① "Tiến độ ngày dd/mm · KH x tr · %" (ngày gần nhất có số, DT thuần MKT, màu luật, thanh cắt 100%)
+  // ② "Tháng · KH x tr · %" (DT MKT 01 → mốc / KH tháng, vạch = KH đến ngày). App cũ (không gửi hn) → dòng ① "chưa có số"
+  const ngayD = x => x.hn ? `<div class="khk"><span>Tiến độ ngày ${esc(nn5(x.hn))} · KH ${t1(x.dn_kh)} tr</span><b class="${mauK(x.mn)}">${pk(x.pn)}</b></div>`
+      + `<div class="khb2"><i class="${nenK(x.mn)}" style="width:${Math.max(0, Math.min(100, (x.pn || 0) * 100))}%"></i></div>`
+    : `<div class="khk"><span>Tiến độ ngày</span><b class="kg">chưa có số</b></div><div class="khb2"></div>`;
+  const dong = (x, ten, tong) => `<div class="khs"><b>${esc(ten)}</b>${x.thieu && !tong ? ` <span class="chip w" title="ngày chưa đủ file chi phí">⚠ ${x.thieu} ngày</span>` : ''}<br>
     ${tong ? `DT thuần <b>${t1(x.dt)}</b> / ${t0(x.dt_kh)}tr · CP ${t1(x.cp)} / ${t0(x.cp_kh)}tr<br>ROI <b class="${x.m_roi}">${r2k(x.roi)}</b> / MT ${r2k(x.roi_mt)}`
-      : `<span class="sm">DT ${t1(x.dt)}/${t0(x.dt_kh)}tr (${pk(x.pt)} tháng) · CP <span class="${x.m_cp === 'tot' ? '' : x.m_cp}">${t1(x.cp)}</span>/${t0(x.cp_kh)} · ROI <span class="${x.m_roi}">${r2k(x.roi)}</span>/${r2k(x.roi_mt)}</span>`}
-    ${thanh(x.dt, x.dt_kh)}</div>`;
+      : `<span class="sm">DT ${t1(x.dt)}/${t0(x.dt_kh)}tr · CP <span class="${x.m_cp === 'tot' ? '' : x.m_cp}">${t1(x.cp)}</span>/${t0(x.cp_kh)} · ROI <span class="${x.m_roi}">${r2k(x.roi)}</span>/${r2k(x.roi_mt)}</span>`}
+    ${ngayD(x)}
+    <div class="khk"><span>Tháng · KH ${t0(x.dt_kh)} tr</span><b>${pk(x.pt)}</b></div>${thanh(x.dt, x.dt_kh)}</div>`;
+  const coM = 'dt_tong' in T;
   return `<div class="c kh"><h4><span>Kế hoạch tháng ${esc(thang)} · đến ${esc(dmy(K.moc))}</span><span class="sm">tr đồng</span></h4>
     ${dong(T, 'TỔNG ' + (K.shops || []).length + ' shop', true)}${(K.shops || []).map(x => dong(x, x.ten || x.vt, false)).join('')}
-    <div class="sm" style="margin-top:4px">% tiến độ = DT thuần lũy kế / KH lũy kế đến ${esc(dmy(K.moc))} (xanh ≥100%, vàng 90–99%, đỏ &lt;90%) · thanh = % KH tháng, vạch đen = vị trí KH đến ngày (${Math.round(ty)}% tháng) · ROI chỉ ngày đủ file chi phí, ⚠ = số ngày thiếu file chi phí</div></div>`;
+    <div class="sm" style="margin-top:4px">${coM ? '<b class="kok">Số MKT (trừ LIVE)</b>: DT = DT thuần − DT đơn LIVE công ty · CP = chi phí − camp LIVE GMV Max · ROI = DT MKT / CP MKT · ' : ''}Tiến độ ngày = DT ${coM ? 'MKT ' : ''}ngày gần nhất có số / KH ngày đó (xanh ≥100%, vàng 90–99%, đỏ &lt;90%; thanh cắt ở 100%) · Tháng = DT ${coM ? 'MKT ' : ''}01 → ${esc(dmy(K.moc))} / KH tháng, vạch đen = mức phải đạt theo lịch (${Math.round(ty)}% tháng) · ROI chỉ ngày đủ file chi phí, ⚠ = số ngày thiếu file chi phí</div></div>`;
 }
 function vePT() { const P = D.phan_tich, bay = P && P.so_ngay;
   return veKy() + veKH() + `<div class="sub" style="margin:6px 0 0">${bay ? bay + ' ngày gần nhất' : 'Tuần này'} · theo ngày</div>` + vePTTuan(); }
